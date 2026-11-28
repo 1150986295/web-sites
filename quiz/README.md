@@ -36,6 +36,8 @@
 >
 > 归档功能：`BANKS` 里多一个 `__empty__`（name「题库已归档」），`activeBankIds()` 只返回真实题库，所以 UI 不显示它，不要误删。
 
+> **2026-11-29 合并记录**：外部对话版新增两块功能——① **学习数据备份**（导出/导入本机进度）：`dataExport`/`dataImportFile`/`backupCollect`/`backupValidate`，备份结构 `{app:'yjcz-quiz',version:1,at,data}`，只收 `yjcz_` 前缀键，`BACKUP_SKIP` 排除 AI 密钥/错误日志/主题；导入前校验 `app`+键合法性，确认后才覆盖。② **艾宾浩斯复习排期 + 打卡**：新增 `yjcz_review_v1`/`yjcz_habit_v1`/`yjcz_exam_v1` 三键（不进 SKIP，自动随备份走），答题判分后追加一处 `reviewOnAnswer` 调用。**本次 1–10 处站点级改动全保留、`?bank=case` 重定向保留、无 `'ABCD'` 残留、无外链、无内置密钥**。CDP 实测：导出→删→导入还原成功、`{}` 坏文件拒绝且数据不动、多选 5–7 选项字母正常、判分反馈正确、页面零错误；门禁 15/15、导出提示消失。**下次合并仍按本表逐条核对。**
+
 ## 三、改完怎么验（3 分钟）
 
 ```bash

@@ -831,13 +831,17 @@ details[open] .ans-body{animation:fadeUp .26s ease-out both}
 }
 .imp-mode[aria-selected="true"]{color:var(--primary); background:var(--card); box-shadow:var(--nm-out-sm)}
 .imp-pane[hidden]{display:none}
-.ai-opts{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.ai-opts{display:block}
 .ai-opts .imp-field{margin-top:12px}
-.ai-opts select{
-  width:100%; min-height:var(--tap); padding:0 12px; border:0; border-radius:12px;
-  font-size:14px; color:var(--ink); background:var(--field);
-  box-shadow:inset 1px 1px 3px var(--field-in), inset -1px -1px 2px var(--field-hi);
+/* 题型/题数：本地宣纸风胶囊单选，替掉系统原生 select 弹层 */
+.chip-pick{display:flex; flex-wrap:wrap; gap:8px}
+.chip-opt{
+  min-height:36px; padding:0 14px; border:0; border-radius:999px; cursor:pointer;
+  font-size:13px; font-weight:600; color:var(--ink-2); background:var(--well);
+  box-shadow:var(--nm-in-sm); transition:color .18s, background .18s, box-shadow .18s;
 }
+.chip-opt[aria-checked="true"]{color:var(--on-accent); background:var(--accent); box-shadow:0 2px 8px var(--accent-soft)}
+.chip-opt:active{transform:translateY(1px)}
 #aiTopic{min-height:132px; margin-top:0}
 /* 导入引导：一句话 + 可识别题型 chip，别堆长篇说明 */
 .imp-lead{font-size:13px; line-height:1.65; color:var(--ink-2); margin:0 0 11px}
@@ -1036,6 +1040,50 @@ body.lock{overflow:hidden}
              inset 0 1px 0 var(--hi),
              inset 0 -1px 0 var(--glass-b);
 }
+/* ===== 今日安排 / 艾宾浩斯复习 / 打卡（只复用现有令牌） ===== */
+.cd-day{
+  display:inline-flex; align-items:center; gap:5px; margin-left:auto; padding:4px 10px;
+  border-radius:999px; font-size:11.5px; font-weight:700; color:var(--primary);
+  background:var(--well); box-shadow:var(--nm-in-sm); white-space:nowrap;
+}
+.today{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 8px}
+.today h2{font-size:13px; font-weight:800; color:var(--primary); margin:0; letter-spacing:.04em}
+.flex-pill{padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700;
+  color:var(--accent); background:var(--well); box-shadow:var(--nm-in-sm)}
+.today-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.today-cell{
+  padding:12px 10px; border-radius:14px; background:var(--card); box-shadow:var(--nm-out-sm);
+  text-align:center;
+}
+.today-cell b{display:block; font-size:20px; line-height:1.2; color:var(--primary); font-variant-numeric:tabular-nums}
+.today-cell span{display:block; margin-top:4px; font-size:11px; color:var(--ink-3); line-height:1.4}
+.today-acts{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap}
+.today-acts>*{flex:1; min-width:120px}
+.today-acts .btn-main[disabled]{opacity:.45; box-shadow:none}
+.streak-line{margin-top:9px; font-size:12px; color:var(--ink-2); line-height:1.6}
+.streak-line b{color:var(--primary); font-size:14px}
+.rv-tag{
+  display:inline-block; margin-left:6px; padding:2px 8px; border-radius:999px;
+  font-size:10.5px; font-weight:700; color:var(--primary); background:var(--well);
+  box-shadow:var(--nm-in-sm); white-space:nowrap;
+}
+.rv-tag[data-s="due"]{color:var(--bad)}
+.q-mark{outline:2px solid var(--primary); outline-offset:2px; border-radius:16px}
+.rev-bar{
+  position:fixed; left:50%; bottom:calc(14px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  z-index:1100; width:min(680px, calc(100% - 24px));
+  display:flex; align-items:center; gap:8px; padding:9px 11px; border-radius:16px;
+  background:var(--card); box-shadow:var(--glass-sh), 0 8px 28px rgba(0,0,0,.2);
+}
+.rev-bar[hidden]{display:none}
+.rev-bar .rv-stat{flex:1; min-width:0; font-size:12.5px; color:var(--ink-2); line-height:1.45}
+.rev-bar .rv-stat b{color:var(--primary); font-size:14px}
+.rev-bar button{
+  flex:0 0 auto; min-height:36px; padding:0 13px; border:0; border-radius:11px;
+  font-size:13px; font-weight:700; color:var(--ink-2); background:var(--well); box-shadow:var(--nm-in-sm);
+}
+.rev-bar button.go{color:var(--on-accent); background:var(--accent)}
+.rev-bar button[disabled]{opacity:.4}
 /* 纸面受光：固定光斑，滚动时玻璃透出的层次会变，玻璃才「活」 */
 body{position:relative; z-index:0}
 body::before{
@@ -1114,6 +1162,9 @@ body::before{
         </button>
       </div>
     </div>
+    <div class="today" id="examBar" hidden>
+      <span class="cd-day" id="examCountdown"></span>
+    </div>
     <p class="kicker" id="kicker">城轨运营刷题台 · 应急处置</p>
     <h1 id="pageTitle">应急处置 · 刷题台</h1>
     <p class="sub" id="subText">依据课件整理 · 四类题型共 <b id="totalA">34</b> 题<br>答题记录只存本机，换设备不同步</p>
@@ -1149,6 +1200,26 @@ body::before{
         </button>
         <button class="ghost" data-act="reset" id="btnReset"><span data-gl>清空记录</span></button>
       </div>
+    </div>
+  </section>
+
+  <!-- ②·五 今日安排：艾宾浩斯复习 + 打卡 -->
+  <section class="dash glass" id="todayCard" aria-label="今日安排">
+    <div style="flex:1; min-width:0">
+      <div class="today">
+        <h2>今日安排</h2>
+        <span class="flex-pill" id="flexPill" hidden>弹性日 · 完成 70% 即可</span>
+      </div>
+      <div class="today-grid">
+        <div class="today-cell"><b id="dueCnt">0</b><span>今日到期<br>复习</span></div>
+        <div class="today-cell"><b id="newCnt">0</b><span>今日新题<br>进度</span></div>
+        <div class="today-cell"><b id="wrongCnt2">0</b><span>错题</span></div>
+      </div>
+      <div class="today-acts">
+        <button class="btn-main" type="button" id="btnReview" data-act="reviewStart" disabled>开始今日复习</button>
+        <button class="ghost" type="button" id="btnCheckin" data-act="checkin" disabled>打卡</button>
+      </div>
+      <p class="streak-line" id="streakLine">连续打卡 <b>0</b> 天 · 完成今日到期复习后解锁打卡</p>
     </div>
   </section>
 
@@ -1273,22 +1344,22 @@ body::before{
             <textarea id="aiTopic" class="ta" rows="6" spellcheck="false"
               placeholder="例如：城市轨道交通车站大客流组织——影响因素、客流特点、限流措施、疏散流程……"></textarea></label>
           <div class="ai-opts">
-            <label class="imp-field"><span>题型</span>
-              <select id="aiType" aria-label="生成哪种题型">
-                <option value="mix">混合（推荐）</option>
-                <option value="choice">选择题</option>
-                <option value="judge">判断题</option>
-                <option value="blank">填空题</option>
-                <option value="essay">应用题 / 翻译</option>
-                <option value="case">案例分析</option>
-              </select></label>
-            <label class="imp-field"><span>题数</span>
-              <select id="aiCount" aria-label="生成几道题">
-                <option value="5">5 题</option>
-                <option value="10" selected>10 题</option>
-                <option value="15">15 题</option>
-                <option value="20">20 题</option>
-              </select></label>
+            <div class="imp-field"><span>题型</span>
+              <div class="chip-pick" id="aiType" data-val="mix" role="radiogroup" aria-label="生成哪种题型">
+                <button type="button" class="chip-opt" data-act="aiPick" data-g="type" data-v="mix" aria-checked="true">混合（推荐）</button>
+                <button type="button" class="chip-opt" data-act="aiPick" data-g="type" data-v="choice" aria-checked="false">选择题</button>
+                <button type="button" class="chip-opt" data-act="aiPick" data-g="type" data-v="judge" aria-checked="false">判断题</button>
+                <button type="button" class="chip-opt" data-act="aiPick" data-g="type" data-v="blank" aria-checked="false">填空题</button>
+                <button type="button" class="chip-opt" data-act="aiPick" data-g="type" data-v="essay" aria-checked="false">应用题 / 翻译</button>
+                <button type="button" class="chip-opt" data-act="aiPick" data-g="type" data-v="case" aria-checked="false">案例分析</button>
+              </div></div>
+            <div class="imp-field"><span>题数</span>
+              <div class="chip-pick" id="aiCount" data-val="10" role="radiogroup" aria-label="生成几道题">
+                <button type="button" class="chip-opt" data-act="aiPick" data-g="count" data-v="5" aria-checked="false">5 题</button>
+                <button type="button" class="chip-opt" data-act="aiPick" data-g="count" data-v="10" aria-checked="true">10 题</button>
+                <button type="button" class="chip-opt" data-act="aiPick" data-g="count" data-v="15" aria-checked="false">15 题</button>
+                <button type="button" class="chip-opt" data-act="aiPick" data-g="count" data-v="20" aria-checked="false">20 题</button>
+              </div></div>
           </div>
           <p class="sheet-tip" id="aiGenMsg" hidden></p>
           <div class="imp-row">
@@ -1298,7 +1369,7 @@ body::before{
         </div>
 
         <div class="imp-pane" id="impPanePaste" hidden>
-          <p class="imp-lead">把已经整理好的题目整段粘贴进来，自动识别题号、题干、选项和答案。</p>
+          <p class="imp-lead">把整段题目粘贴进来，自动识别题号、题干、选项和答案；图片 / PDF 先用豆包转成文字再贴。</p>
           <div class="imp-types" aria-label="可识别题型">
             <span>选择题</span><span>判断题</span><span>填空题</span><span>应用题 / 翻译</span><span>案例分析</span>
           </div>
@@ -1351,6 +1422,25 @@ body::before{
         <p class="sheet-tip" id="setTip"></p>
       </div>
       <div class="set-sec">
+        <h3>学习数据备份</h3>
+        <p class="set-info">
+          把本机的做题记录、错题和进度导出成 JSON 保存；换设备或清缓存后导入即可恢复。<b>AI 密钥不会写进备份文件</b>。
+        </p>
+        <div class="imp-row">
+          <button class="btn-main" type="button" data-act="dataExport">导出进度 JSON</button>
+          <button class="ghost" type="button" data-act="dataImport">导入进度</button>
+        </div>
+        <input type="file" id="dataImportFile" accept=".json,application/json" hidden>
+        <div class="set-info" id="dataConfirm" hidden>
+          <p id="dataConfirmMsg"></p>
+          <div class="imp-row">
+            <button class="btn-main" type="button" data-act="dataImportYes">确认导入</button>
+            <button class="ghost" type="button" data-act="dataImportNo">取消</button>
+          </div>
+        </div>
+        <p class="sheet-tip" id="dataTip"></p>
+      </div>
+      <div class="set-sec" id="setAiSec">
         <h3>AI 生成题目</h3>
         <div class="set-info key-how">
           <b>获取 DeepSeek API Key（3 步）：</b>
@@ -1372,6 +1462,16 @@ body::before{
           <button class="ghost" type="button" data-act="aiClear">清空 Key</button>
         </div>
         <p class="sheet-tip" id="aiTip"></p>
+      </div>
+      <div class="set-sec">
+        <h3>考试倒计时</h3>
+        <p class="set-info">设置考试日期后，首页顶部显示「距考试 N 天」。留空则不显示。</p>
+        <label class="imp-field"><span>考试日期</span>
+          <input id="examDate" type="date" autocomplete="off"></label>
+        <div class="imp-row">
+          <button class="btn-main" type="button" data-act="examSave">保存日期</button>
+          <button class="ghost" type="button" data-act="examClear">清空日期</button>
+        </div>
       </div>
       <div class="set-sec">
         <h3>关于归档</h3>
@@ -2872,6 +2972,7 @@ function updateAll(){
     if(el) el.textContent = n + '/' + items.length;
   });
   updateBar();
+  syncTodayCard();
 }
 
 /* ---------- 底部行动条 ---------- */
@@ -3072,6 +3173,7 @@ function pick(qid, i){
   }
   if(r) return;
   S.a[qid] = {i:i, ok:(i === q.a)};
+  reviewOnAnswer(qid, i === q.a);   /* 排期：只追加记录，不改判分 */
   saveState(); paintChoice(q); updateAll(); flash(qid, i === q.a);
 }
 /* 多选提交：答案集合完全一致才算对，少选、多选都不给分 */
@@ -3085,6 +3187,7 @@ function submitMulti(qid){
   var as = q.as.slice().sort(function(a, b){ return a - b; });
   var ok = sel.length === as.length && sel.every(function(x, n){ return x === as[n]; });
   S.a[qid] = { sel: sel, ok: ok };
+  reviewOnAnswer(qid, ok);
   saveState(); paintChoice(q); updateAll();
   flash(qid, ok);
   if(!ok){
@@ -3100,6 +3203,7 @@ function judge(qid, v){
   var q = Q.judge.filter(function(x){ return x.id === qid; })[0];
   if(!q || rec(qid)) return;
   S.a[qid] = {v:v, ok:(v === q.a)};
+  reviewOnAnswer(qid, v === q.a);
   saveState(); paintJudge(q); updateAll(); flash(qid, v === q.a);
 }
 function checkBlank(qid){
@@ -3127,6 +3231,7 @@ function checkBlank(qid){
   var card = document.getElementById('q-' + qid);
   var wasBack = card && card.dataset.flipped === '1';
   S.a[qid] = {vals:vals, hits:hits, ok:(hits === q.blanks.length)};
+  reviewOnAnswer(qid, hits === q.blanks.length);
   saveState(); paintBlank(q); updateAll(); flash(qid, hits === q.blanks.length);
   /* 点「检查本题」= 整张题卡翻面：正面题目，背面判分与答案 */
   if(card && !wasBack) applyFlip(card, true, false);
@@ -3541,16 +3646,28 @@ document.addEventListener('keydown', function(e){
     items[(i + d + items.length) % items.length].focus({preventScroll:true});
   }
 });
-function openSettings(){
+var SETTINGS = { fromImp:false };
+function openSettings(fromImp){
   moreClose(false);
+  SETTINGS.fromImp = !!fromImp;
   syncSetPanel();
+  syncAIFields();
   var m = document.getElementById('setMask');
   if(m){ m.hidden = false; document.body.classList.add('lock'); }
+  /* 从导入弹层点「设置接口」来：直接滚到 AI 生成题目那一节 */
+  if(fromImp){
+    setTimeout(function(){
+      var box = document.querySelector('#setMask .sheet-bd');
+      var sec = document.getElementById('setAiSec');
+      if(box && sec) box.scrollTop = sec.offsetTop - box.offsetTop - 8;
+    }, 60);
+  }
 }
 function closeSettings(){
   var m = document.getElementById('setMask');
   if(m) m.hidden = true;
   document.body.classList.remove('lock');
+  SETTINGS.fromImp = false;
 }
 function syncSetPanel(){
   var btn = document.getElementById('setArcBtn');
@@ -3585,6 +3702,97 @@ function syncSetPanel(){
   }
   syncAIFields();
 }
+/* ---- 学习数据备份：导出本机进度 / 导入恢复 ---- */
+var BACKUP_PREFIX = 'yjcz_';
+var BACKUP_SKIP = { yjcz_ai_v1:1, yjcz_errlog_v1:1, yjcz_theme:1 };  /* 密钥/日志/主题不进备份 */
+function backupCollect(){
+  var out = {};
+  try{
+    for(var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i);
+      if(!k || k.indexOf(BACKUP_PREFIX) !== 0 || BACKUP_SKIP[k]) continue;
+      out[k] = localStorage.getItem(k);
+    }
+  }catch(e){}
+  return out;
+}
+function dataExport(){
+  var payload = {
+    app:'yjcz-quiz', version:1, at:new Date().toISOString(),
+    data: backupCollect()
+  };
+  var text, url, a;
+  try{
+    text = JSON.stringify(payload, null, 2);
+    url = URL.createObjectURL(new Blob([text], {type:'application/json'}));
+    a = document.createElement('a');
+    a.href = url; a.download = '刷题进度-' + new Date().toISOString().slice(0,10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+    var tip = document.getElementById('dataTip');
+    if(tip) tip.textContent = '已导出 ' + Object.keys(payload.data).length + ' 项本机数据（不含 AI 密钥）。';
+  }catch(e){
+    var tip2 = document.getElementById('dataTip');
+    if(tip2) tip2.textContent = '导出失败：' + (e && e.message ? e.message : '浏览器不支持');
+  }
+}
+function dataImportFile(file){
+  if(!file) return;
+  var rd = new FileReader();
+  rd.onload = function(){
+    var obj;
+    try{
+      obj = JSON.parse(rd.result);
+      if(!obj || obj.app !== 'yjcz-quiz' || !obj.data || typeof obj.data !== 'object') throw new Error('不是本工具的进度备份');
+      if(!backupValidate(obj.data)) throw new Error('备份内容不合法');
+    }catch(err){
+      var t = document.getElementById('dataTip');
+      if(t) t.textContent = '导入失败：' + (err && err.message ? err.message : '文件格式不对');
+      var box = document.getElementById('dataConfirm'); if(box) box.hidden = true;
+      return;
+    }
+    pendingBackup = obj.data;
+    var n = Object.keys(obj.data).length;
+    var msg = document.getElementById('dataConfirmMsg');
+    if(msg) msg.innerHTML = '备份含 <b>' + n + '</b> 项数据' + (obj.at ? '，导出于 ' + esc(String(obj.at).slice(0,16).replace('T',' ')) : '') + '。<br>导入会覆盖本机现有进度，确定继续？';
+    var box2 = document.getElementById('dataConfirm'); if(box2) box2.hidden = false;
+  };
+  rd.onerror = function(){
+    var t = document.getElementById('dataTip');
+    if(t) t.textContent = '读取文件失败';
+  };
+  rd.readAsText(file);
+}
+var pendingBackup = null;
+function backupValidate(data){
+  var keys = Object.keys(data);
+  for(var i = 0; i < keys.length; i++){
+    var k = keys[i];
+    if(k.indexOf(BACKUP_PREFIX) !== 0 || BACKUP_SKIP[k]) return false;
+    if(typeof data[k] !== 'string') return false;   /* 值必须是 localStorage 原始字符串 */
+  }
+  return keys.length > 0;
+}
+function dataImportApply(){
+  if(!pendingBackup) return;
+  var n = 0;
+  try{
+    Object.keys(pendingBackup).forEach(function(k){ localStorage.setItem(k, pendingBackup[k]); n++; });
+  }catch(e){
+    var t = document.getElementById('dataTip');
+    if(t) t.textContent = '导入失败：本地存储写入错误';
+    return;
+  }
+  pendingBackup = null;
+  var box = document.getElementById('dataConfirm'); if(box) box.hidden = true;
+  toast('已导入 ' + n + ' 项，正在刷新…');
+  setTimeout(function(){ location.reload(); }, 600);
+}
+function dataImportCancel(){
+  pendingBackup = null;
+  var box = document.getElementById('dataConfirm'); if(box) box.hidden = true;
+  var t = document.getElementById('dataTip'); if(t) t.textContent = '已取消导入';
+}
 /* 把本机 AI 配置回填到设置表单 */
 function syncAIFields(){
   var c = readAI();
@@ -3594,6 +3802,7 @@ function syncAIFields(){
   if(m) m.value = c.model;
   if(k) k.value = c.key;
   if(tip) tip.textContent = c.key ? '已保存 API Key（本机）' : '还没填 Key，填了才能在导入弹窗里用 AI 生成。';
+  var ed = document.getElementById('examDate'); if(ed) ed.value = readExam();
 }
 window.addEventListener('resize', function(){
   syncBankFade();
@@ -3690,6 +3899,30 @@ document.addEventListener('click', function(e){
   /* ---- 设置与归档 ---- */
   if(act === 'settingsOpen'){ openSettings(); return; }
   if(act === 'setClose'){ closeSettings(); return; }
+  if(act === 'dataExport'){ dataExport(); return; }
+  if(act === 'dataImport'){
+    var f = document.getElementById('dataImportFile');
+    if(f){ f.value = ''; f.click(); }
+    return;
+  }
+  if(act === 'dataImportYes'){ dataImportApply(); return; }
+  if(act === 'dataImportNo'){ dataImportCancel(); return; }
+  if(act === 'examSave'){
+    var ed = document.getElementById('examDate');
+    var v = ed ? ed.value : '';
+    writeExam(v); syncTodayCard();
+    toast(v ? ('考试日期已设为 ' + v) : '考试日期已清空');
+    return;
+  }
+  if(act === 'examClear'){
+    var ed2 = document.getElementById('examDate'); if(ed2) ed2.value = '';
+    writeExam(''); syncTodayCard(); toast('考试日期已清空');
+    return;
+  }
+  if(act === 'checkin'){ doCheckin(); return; }
+  if(act === 'reviewStart'){ reviewStart(); return; }
+  if(act === 'reviewNext'){ reviewNext(); return; }
+  if(act === 'reviewQuit'){ reviewQuit(); return; }
   if(act === 'aiSave'){
     var u = document.getElementById('aiUrl'), m = document.getElementById('aiModel'), k = document.getElementById('aiKey');
     if(!writeAI({
@@ -3697,6 +3930,11 @@ document.addEventListener('click', function(e){
     })){ toast('保存失败：本地存储不可用'); return; }
     syncAIFields();
     toast('AI 设置已保存到本机');
+    if(SETTINGS.fromImp){
+      SETTINGS.fromImp = false;
+      closeSettings();
+      impOpen();                 /* 从「设置接口」来的，保存后回到导入弹层 */
+    }
     return;
   }
   if(act === 'aiClear'){
@@ -3719,8 +3957,9 @@ document.addEventListener('click', function(e){
   if(act === 'impOpen'){ impOpen(); return; }
   if(act === 'impClose'){ impClose(); return; }
   if(act === 'impMode'){ impMode(t.dataset.m); return; }
+  if(act === 'aiPick'){ aiPick(t.dataset.g, t.dataset.v); return; }
   if(act === 'aiGenerate'){ aiGenerate(); return; }
-  if(act === 'aiConfig'){ impClose(); openSettings(); return; }
+  if(act === 'aiConfig'){ openSettings(true); return; }
   if(act === 'impParse'){ impStep(2); return; }
   if(act === 'impSample'){ impSample(); return; }
   if(act === 'impBack'){ impMsg(''); impStep(1); return; }
@@ -4673,6 +4912,37 @@ function aiMsg(text, busy){
   el.hidden = !text;
   el.style.color = busy ? 'var(--primary)' : 'var(--bad)';
 }
+/* 题型 / 题数胶囊单选：只改本组 aria-checked，值存容器 data-val */
+function aiPick(g, v){
+  if(!g) return;
+  var box = document.getElementById(g === 'type' ? 'aiType' : 'aiCount');
+  if(!box) return;
+  box.dataset.val = v;
+  var opts = box.querySelectorAll('.chip-opt');
+  for(var i = 0; i < opts.length; i++){
+    opts[i].setAttribute('aria-checked', opts[i].dataset.v === v ? 'true' : 'false');
+  }
+}
+/* 把接口返回的报错翻成人话，别把 request_id 之类甩给用户 */
+function aiHumanError(status, detail){
+  var d = String(detail || '').toLowerCase();
+  if(status === 401 || /invalid api key|authentication|unauthorized/.test(d))
+    return 'API Key 不对或没生效，点「设置接口」检查 Key 是否复制完整。';
+  if(status === 402 || /insufficient balance|余额|欠费/.test(d))
+    return 'DeepSeek 账户余额不足，先去 platform.deepseek.com 充值再生成。';
+  if(status === 404 || /not found|invalid.*model|model.*not exist/.test(d))
+    return '模型名或接口地址不对，点「设置接口」核对「模型」和「接口地址」。';
+  if(status === 429 || /rate limit|too many requests|频繁/.test(d))
+    return '请求太频繁了，稍等十几秒再点生成。';
+  if(status >= 500 || /overload|server|internal error/.test(d))
+    return 'DeepSeek 服务正忙（' + status + '），过会儿再试一次。';
+  if(status === 403 || /permission|forbidden|无权限/.test(d))
+    return '这个 Key 没有调用权限，去 DeepSeek 后台检查一下。';
+  if(status === 400 || /invalid request|bad request|参数/.test(d))
+    return '请求参数有问题，点「设置接口」把接口地址和模型恢复默认再试。';
+  if(d && detail) return '生成失败：' + String(detail).slice(0, 60).replace(/\(request_id[^)]*\)/i, '').trim();
+  return '网络没连上或请求超时，检查网络后再试一次。';
+}
 /* 导入方式切换：AI 生成 / 粘贴文本，两栏互斥 */
 function impMode(m){
   AI.mode = (m === 'paste') ? 'paste' : 'ai';
@@ -4709,8 +4979,8 @@ function aiGenerate(){
   var cfg = readAI();
   var btn = document.getElementById('aiGenBtn');
   var topicEl = document.getElementById('aiTopic');
-  var type = (document.getElementById('aiType') || {}).value || 'mix';
-  var n = parseInt((document.getElementById('aiCount') || {}).value, 10) || 10;
+  var type = (document.getElementById('aiType') || {}).dataset.val || 'mix';
+  var n = parseInt((document.getElementById('aiCount') || {}).dataset.val, 10) || 10;
   var topic = topicEl ? topicEl.value.trim() : '';
   if(!topic){ aiMsg('先填知识点或主题，再生成。'); return; }
   if(!cfg.key){ aiMsg('还没填 API Key。点右侧「设置接口」填好再生成。'); return; }
@@ -4740,7 +5010,9 @@ function aiGenerate(){
       return resp.text().then(function(txt){
         var detail = '';
         try{ var j = JSON.parse(txt); detail = (j.error && (j.error.message || j.error.type)) || ''; }catch(e){}
-        throw new Error('HTTP ' + resp.status + (detail ? ' · ' + detail : ''));
+        var e = new Error('HTTP ' + resp.status);
+        e.httpStatus = resp.status; e.detail = detail;
+        throw e;
       });
     }
     return resp.json();
@@ -4757,7 +5029,10 @@ function aiGenerate(){
     impStep(2);
     toast('已生成，请校对后保存');
   }).catch(function(err){
-    var msg = err && err.name === 'AbortError' ? '生成超时，请重试或减少题数' : ('生成失败：' + ((err && err.message) || '网络错误'));
+    var msg;
+    if(err && err.name === 'AbortError') msg = '生成超时，请检查网络或减少题数后重试。';
+    else if(err && err.httpStatus) msg = aiHumanError(err.httpStatus, err.detail);
+    else msg = '网络没连上，检查手机网络或稍后再试。';
     aiMsg(msg);
   }).then(function(){
     if(timer) clearTimeout(timer);
@@ -5078,6 +5353,7 @@ function deleteBank(id){
 /* 题型下拉与答案输入：即时回写，不重绘整行（保住输入焦点） */
 document.addEventListener('change', function(e){
   var t = e.target;
+  if(t && t.id === 'dataImportFile'){ dataImportFile(t.files && t.files[0]); return; }
   if(t && t.id === 'impTarget'){ syncImpNameField(); return; }
   if(t && t.id === 'qeMulti'){ qeToggleMulti(t.checked); return; }
   if(t && t.id === 'qeType'){ qeMsg(''); qeRenderBody(t.value, null); return; }
@@ -5122,6 +5398,286 @@ document.addEventListener('keydown', function(e){
   if(!m) return;
   m.addEventListener('click', function(e){ if(e.target === m) impClose(); });
 })();
+
+/* ============================================================
+   艾宾浩斯复习排期 + 打卡习惯
+   全部新增键以 yjcz_ 开头，且不进 BACKUP_SKIP → 自动随备份导出/导入
+   不改任何现有键的结构，答题判分后只追加一处 reviewOnAnswer 调用
+   ============================================================ */
+var REV_KEY   = 'yjcz_review_v1';   /* { qid: {lastAt, stage, nextAt, bank, kind} } */
+var HABIT_KEY = 'yjcz_habit_v1';    /* { streak, lastCheck, days:[YYYY-MM-DD] } */
+var EXAM_KEY  = 'yjcz_exam_v1';     /* 'YYYY-MM-DD' 或 '' */
+var REV_GAP   = [1, 2, 4, 7, 15];   /* stage 0-4 的间隔天数 */
+var REVIEW    = { active:false, queue:[], idx:0 };
+
+/* 本地日期 key（YYYY-MM-DD）， avoids UTC 偏移，跨设备导入后仍按本机日历算 */
+function dayKey(ts){
+  var d = ts ? new Date(ts) : new Date();
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+function addDays(ts, n){
+  var d = ts ? new Date(ts) : new Date();
+  d.setDate(d.getDate() + n);
+  return d.getTime();
+}
+function daysBetween(aDay, bDay){
+  var A = new Date(aDay + 'T00:00:00'), B = new Date(bDay + 'T00:00:00');
+  return Math.round((B - A) / 86400000);
+}
+function readJSONKey(key, fallback){
+  try{ var o = JSON.parse(localStorage.getItem(key)); return (o && typeof o === 'object') ? o : fallback; }
+  catch(e){ return fallback; }
+}
+function writeJSONKey(key, val){
+  try{ localStorage.setItem(key, JSON.stringify(val)); return true; }catch(e){ return false; }
+}
+function readReview(){ return readJSONKey(REV_KEY, {}); }
+function writeReview(o){ return writeJSONKey(REV_KEY, o); }
+function readHabit(){ var h = readJSONKey(HABIT_KEY, {}); return { streak:(h.streak|0), lastCheck:h.lastCheck||'', days:Array.isArray(h.days)?h.days:[] }; }
+function writeHabit(h){ return writeJSONKey(HABIT_KEY, h); }
+function readExam(){ try{ return localStorage.getItem(EXAM_KEY) || ''; }catch(e){ return ''; } }
+function writeExam(v){ try{ localStorage.setItem(EXAM_KEY, v || ''); return true; }catch(e){ return false; } }
+/* 有效连续天数：上次打卡既不是今天也不是昨天 → 断档，归零 */
+function currentStreak(){
+  var h = readHabit();
+  if(!h.lastCheck) return 0;
+  var t = dayKey(), y = dayKey(addDays(Date.now(), -1));
+  return (h.lastCheck === t || h.lastCheck === y) ? h.streak : 0;
+}
+
+/* 题目全局定位键：库 id + 题型 + 题号，避免跨库题号撞名 */
+function qRef(bankId, kind, qid){ return bankId + '|' + kind + '|' + qid; }
+function findKindOf(qid){
+  for(var i = 0; i < TYPES.length; i++){
+    var k = TYPES[i].k, arr = Q[k] || [];
+    for(var j = 0; j < arr.length; j++){ if(arr[j].id === qid) return k; }
+  }
+  return '';
+}
+/* 答题判分成功后调用：首次 stage=0/次日；答对升级；答错归零 */
+function reviewOnAnswer(qid, ok, bankId, kind){
+  var b = bankId || bank, k = kind || findKindOf(qid);
+  if(!k) return;                       /* 应用题/案例题无客观判分，不纳入排期 */
+  var table = readReview();
+  var ref = qRef(b, k, qid);
+  var prev = table[ref];
+  var now = Date.now(), today = dayKey();
+  /* 作答前若这道题正处「今日到期」，标记为今天已完成，供打卡解锁统计 */
+  var wasDue = !!(prev && typeof prev.nextAt === 'number' && dayKey(prev.nextAt) <= today);
+  var stage = 0, nextAt;
+  if(!prev || typeof prev.stage !== 'number'){
+    stage = 0;
+    nextAt = addDays(now, REV_GAP[0]);
+  }else if(ok){
+    stage = Math.min(4, prev.stage + 1);
+    nextAt = addDays(now, REV_GAP[stage]);
+  }else{
+    stage = 0;
+    nextAt = addDays(now, REV_GAP[0]);
+  }
+  var rec = { lastAt:now, stage:stage, nextAt:nextAt, bank:b, kind:k };
+  if(wasDue) rec.dueDone = today;                  /* 今日到期已完成 */
+  else if(prev && prev.dueDone) rec.dueDone = prev.dueDone;
+  table[ref] = rec;
+  writeReview(table);
+}
+
+/* 老数据兼容：已有作答记录、但没有 nextAt 的题，一律 stage=0 / nextAt=明天。
+   按本机所有题库的进度键扫描，补齐排期表缺项，不覆盖已存在的记录。 */
+function migrateReviewLegacy(){
+  var table = readReview(), changed = false, tomorrow = addDays(Date.now(), 1), now = Date.now();
+  Object.keys(BANKS).forEach(function(bid){
+    var b = BANKS[bid];
+    if(!b || b.id === '__empty__') return;
+    var key = KEY_BASE + '::' + (b.storeKey || bid);
+    var st = readJSONKey(key, null);
+    if(!st || !st.a || typeof st.a !== 'object') return;
+    Object.keys(st.a).forEach(function(qid){
+      var r = st.a[qid];
+      if(!r || (r.ok !== true && r.ok !== false && r.m !== true)) return;
+      var kind = '';
+      for(var i = 0; i < TYPES.length; i++){
+        var arr = (b.q[TYPES[i].k] || []);
+        for(var j = 0; j < arr.length; j++){ if(arr[j].id === qid){ kind = TYPES[i].k; break; } }
+        if(kind) break;
+      }
+      if(!kind) return;
+      var ref = qRef(bid, kind, qid);
+      if(!table[ref] || typeof table[ref].nextAt !== 'number'){
+        table[ref] = { lastAt:now, stage:0, nextAt:tomorrow, bank:bid, kind:kind };
+        changed = true;
+      }
+    });
+  });
+  if(changed) writeReview(table);
+}
+
+/* 今日到期：nextAt 的日期 <= 今天（含逾期）；升序 */
+function dueReviewList(skipArchived){
+  var table = readReview(), today = dayKey(), out = [];
+  Object.keys(table).forEach(function(ref){
+    var r = table[ref];
+    if(!r || typeof r.nextAt !== 'number') return;
+    if(dayKey(r.nextAt) > today) return;
+    if(r.dueDone === today) return;              /* 今天已完成的到期题不再重复排入 */
+    if(skipArchived && r.bank && isBankHidden(r.bank)) return;
+    var q = findQuestion(r.bank, r.kind, (r.qid || ref.split('|')[2]));
+    if(!q) return;                       /* 题已不在库里（被删/整库换新）→ 不再冒充到期 */
+    out.push({ ref:ref, bank:r.bank, kind:r.kind, qid:q.id, q:q, rec:r });
+  });
+  out.sort(function(a, b){ return a.rec.nextAt - b.rec.nextAt; });
+  return out;
+}
+function findQuestion(bankId, kind, qid){
+  var b = BANKS[bankId];
+  if(!b || !b.q) return null;
+  var arr = b.q[kind] || [];
+  for(var i = 0; i < arr.length; i++){ if(arr[i].id === qid) return arr[i]; }
+  return null;
+}
+function isFlexDay(){
+  var d = new Date();
+  if(d.getDay() === 0) return true;      /* 周日弹性日 */
+  var cfg = readJSONKey(HABIT_KEY + '_flex', null);
+  return !!(cfg && cfg.on);
+}
+function flexNeed(total){ return isFlexDay() ? Math.max(1, Math.ceil(total * 0.7)) : total; }
+
+/* 今日新题进度：今天首次作答的题数 */
+function todayNewCount(){
+  var table = readReview(), t = dayKey(), n = 0;
+  Object.keys(table).forEach(function(ref){
+    var r = table[ref];
+    if(r && r.lastAt && dayKey(r.lastAt) === t) n++;
+  });
+  return n;
+}
+
+/* 把复习状态写进题卡的状态位（每题显示「明天复习 / X 天后 / 今日到期」） */
+function paintReviewTags(){
+  var table = readReview(), today = dayKey(), allNodes = document.querySelectorAll('.q-hd');
+  for(var i = 0; i < allNodes.length; i++){
+    var card = allNodes[i].closest('.q');
+    if(!card) continue;
+    var id = card.id.replace(/^q-/, '');
+    var panel = card.closest('.panel');
+    var kind = panel ? panel.dataset.k : cur;
+    var tag = allNodes[i].querySelector('.rv-tag');
+    var r = table[qRef(bank, kind, id)];
+    if(!r || typeof r.nextAt !== 'number'){ if(tag) tag.remove(); continue; }
+    var n = daysBetween(today, dayKey(r.nextAt));
+    var text = n <= 0 ? '今日到期' : (n === 1 ? '明天复习' : (n + ' 天后复习'));
+    if(!tag){ tag = document.createElement('span'); tag.className = 'rv-tag'; allNodes[i].appendChild(tag); }
+    tag.textContent = text;
+    tag.dataset.s = n <= 0 ? 'due' : '';
+  }
+}
+
+/* 今日安排卡刷新 */
+function syncTodayCard(){
+  var due = dueReviewList(true);
+  var table = readReview(), today = dayKey();
+  /* 今日已完成的到期复习：作答时打了 dueDone=今天 标记。
+     这些题 nextAt 已推到未来、离开到期列表，靠标记被记住。 */
+  var doneDue = 0;
+  Object.keys(table).forEach(function(ref){
+    var r = table[ref];
+    if(r && r.dueDone === today) doneDue++;
+  });
+  var need = flexNeed(due.length + doneDue);       /* 今日总任务 = 仍到期 + 已完成 */
+  var totalToday = due.length + doneDue;
+  var taskDone = totalToday === 0 ? false : (doneDue >= need);
+
+  function setTxt(id, v){ var el = document.getElementById(id); if(el) el.textContent = v; }
+  setTxt('dueCnt', due.length);
+  setTxt('newCnt', todayNewCount());
+  setTxt('wrongCnt2', stats().wrong);
+  var fp = document.getElementById('flexPill'); if(fp) fp.hidden = !isFlexDay();
+  var rb = document.getElementById('btnReview'); if(rb) rb.disabled = due.length === 0;
+  var cb = document.getElementById('btnCheckin'); if(cb) cb.disabled = !taskDone;
+  var streak = currentStreak();
+  var sl = document.getElementById('streakLine');
+  if(sl){
+    var suffix = isFlexDay() ? ' · 弹性日完成 ' + need + '/' + totalToday + ' 即可' : '';
+    sl.innerHTML = '连续打卡 <b>' + streak + '</b> 天 · 今日到期 ' + totalToday + ' 项，已完成 ' + doneDue + '/' + need + suffix;
+  }
+  /* 考试倒计时 */
+  var exam = readExam(), bar = document.getElementById('examBar'), cd = document.getElementById('examCountdown');
+  if(bar && cd){
+    if(exam){
+      var left = daysBetween(dayKey(), exam);
+      bar.hidden = false;
+      cd.textContent = left > 0 ? ('距考试 ' + left + ' 天') : (left === 0 ? '今天考试' : '考试日已过 ' + (-left) + ' 天');
+    }else{ bar.hidden = true; }
+  }
+  paintReviewTags();
+  if(REVIEW.active) syncReviewBar();
+}
+
+/* 打卡：仅当日到期任务完成时可用；连续天数断一天归零 */
+function doCheckin(){
+  if(document.getElementById('btnCheckin') && document.getElementById('btnCheckin').disabled){
+    toast('先完成今日到期复习，再打卡'); return;
+  }
+  var h = readHabit(), t = dayKey();
+  if(h.lastCheck === t){ toast('今天已经打过卡了'); return; }
+  var yesterday = dayKey(addDays(Date.now(), -1));
+  h.streak = (h.lastCheck === yesterday) ? (h.streak + 1) : 1;
+  h.lastCheck = t;
+  if(h.days.indexOf(t) < 0) h.days.push(t);
+  if(h.days.length > 400) h.days = h.days.slice(-400);
+  writeHabit(h);
+  toast('打卡成功 · 已连续 ' + h.streak + ' 天');
+  syncTodayCard();
+}
+
+/* 开始今日复习：按 nextAt 升序，一次一题 */
+function reviewStart(){
+  var due = dueReviewList(true);
+  if(!due.length){ toast('今天没有到期复习'); return; }
+  REVIEW.active = true;
+  REVIEW.queue = due;
+  REVIEW.idx = 0;
+  var bar = document.getElementById('revBar'); if(bar) bar.hidden = false;
+  reviewGoto();
+}
+function reviewGoto(){
+  if(!REVIEW.active) return;
+  var it = REVIEW.queue[REVIEW.idx];
+  if(!it){ reviewQuit(); return; }
+  if(it.bank !== bank && BANKS[it.bank] && !isBankHidden(it.bank)) switchBank(it.bank);
+  if(it.kind !== cur && (Q[it.kind] || []).length) setTab(it.kind, false);
+  var card = document.getElementById('q-' + it.qid);
+  if(card){
+    card.scrollIntoView({ block:'center', behavior:'smooth' });
+    card.classList.add('q-mark');
+    setTimeout(function(){ card.classList.remove('q-mark'); }, 2600);
+  }
+  syncReviewBar();
+}
+function syncReviewBar(){
+  var el = document.getElementById('revStat'); if(!el) return;
+  var it = REVIEW.queue[REVIEW.idx];
+  var judged = false;
+  if(it){
+    var r = readReview()[qRef(it.bank, it.kind, it.qid)];
+    judged = !!(r && r.lastAt && dayKey(r.lastAt) === dayKey() && dayKey(r.nextAt) > dayKey());
+  }
+  el.innerHTML = '今日复习 <b>' + (REVIEW.idx + 1) + '/' + REVIEW.queue.length + '</b>'
+    + (judged ? ' · 已作答' : '') + '<br>' + (it ? esc(it.q.stem).slice(0, 22) : '');
+  var nx = document.getElementById('revNext');
+  if(nx) nx.textContent = (REVIEW.idx >= REVIEW.queue.length - 1) ? '完成' : '下一题';
+}
+function reviewNext(){
+  if(!REVIEW.active) return;
+  REVIEW.idx++;
+  if(REVIEW.idx >= REVIEW.queue.length){ reviewQuit(); return; }
+  reviewGoto();
+}
+function reviewQuit(){
+  REVIEW.active = false; REVIEW.queue = []; REVIEW.idx = 0;
+  var bar = document.getElementById('revBar'); if(bar) bar.hidden = true;
+}
 
 /* ---------- 初始化 ---------- */
 (function init(){
@@ -5177,9 +5733,11 @@ document.addEventListener('keydown', function(e){
   }catch(e){}
   renderBanks();
   S = loadState();
+  migrateReviewLegacy();       /* 老答题记录补排期：stage=0 / 次到期 */
   applyBankMeta();
   syncTotals();
   renderAll();
+  syncTodayCard();
   if(wantCaseTab && !isBankHidden('staff')){
     bank = 'staff';
     Q = BANKS.staff.q;
@@ -5274,6 +5832,16 @@ function ripple(el, cx, cy){
     dot.querySelector('.n').textContent=(n>9?'9+':n);
   }
   if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',render)}else{render()}
+})();
+
+/* ===== 艾宾浩斯复习浮条（一次一题，答完回列表） ===== */
+(function reviewBarInit(){
+  var bar = document.createElement('div');
+  bar.className = 'rev-bar'; bar.id = 'revBar'; bar.hidden = true;
+  bar.innerHTML = '<span class="rv-stat" id="revStat"></span>'
+    + '<button type="button" class="go" data-act="reviewNext" id="revNext">下一题</button>'
+    + '<button type="button" data-act="reviewQuit">结束</button>';
+  document.body.appendChild(bar);
 })();
 </script>
 </body>

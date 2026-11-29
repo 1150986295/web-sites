@@ -40,6 +40,8 @@
 
 > **2026-11-29 中午 v5 合并记录**：外部对话版又加两块——③ **站内考试日历**（`calOpen`/`calRender`/`calCommit`/`calClear`，`data-act` 新增 `examPick`/`calDay`/`calOk`/`calPrev`/`calNext`/`calCancel`/`calClear`，选的日期写进已有的 `yjcz_exam_v1`，不弹系统原生日历）；④ **KaTeX 公式引擎内嵌**（字体 base64 内嵌、`file://` 可用、零外链，所以文件体积 319KB→972KB 属正常，不是夹带）。配套 `latexFallback`/`texSegments`/`wrapNakedLatex`/`zhPlain` 做题目里的公式渲染降级。**本次 1–10 处站点级改动、`?bank=case` 重定向、导出导入、复习打卡全部保留；无 `'ABCD'` 残留、无外链、无内置密钥**。CDP 实测：KaTeX 可用（`E=mc^2` 渲染成功）、日历 30 格可选并写入 `yjcz_exam_v1`、导出→删→导入还原、`{}` 坏文件拒绝、页面零错误、undefined=0；门禁 15/15。**体积暴涨是内嵌字体，别误判成夹带而回退。**
 
+> **2026-11-29 下午 v6 合并记录**：外部对话版新增 **错题重做模式**（⑤）：`redoWrong`/`exitWrongMode`/`syncWrongMode`/`wrongLeft`/`afterWrongAnswer`/`diskSnapshot`。进入时把 `S.a[id].ok===false` 的题收集成 `wrongScope`，清掉旧记录回到未答态；做对一题移出一题，全部订正自动退出；中途退出时**没重做的旧记录原样还回、已订正的保留新结果——零删除**。新增 `data-act="wrongModeExit"`。**本次 1–10 处站点级改动、`?bank=case` 重定向、导出导入、复习打卡、考试日历、KaTeX 全保留；无 `'ABCD'` 残留、无外链、无内置密钥**。CDP 实测：造 2 条错题→进模式(left=2)→答对移出(left=1)→退出后未订正记录原样保留、干净加载 undefined=0、页面零错误、导出导入闭环正常；门禁 15/15。
+
 ## 三、改完怎么验（3 分钟）
 
 ```bash

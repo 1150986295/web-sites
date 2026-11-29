@@ -339,6 +339,19 @@ h1{font-size:var(--fs-hero); font-weight:700; letter-spacing:.10em; line-height:
   display:flex; align-items:center; gap:18px;
 }
 .dash[hidden],.tabs-wrap[hidden],.act-bar[hidden],.ft[hidden]{display:none}
+/* 错题重做模式：朱砂描边的提示条 + 非待重做题整卡隐藏 */
+.wrong-mode-bar{display:flex; align-items:center; gap:12px; margin:0 0 10px; padding:10px 14px;
+  border-radius:var(--r-m); background:var(--bad-soft); border:1px solid var(--bad-tint);
+  box-shadow:var(--nm-out-sm)}
+.wrong-mode-bar[hidden]{display:none}
+.wmb-ico{flex:0 0 auto; width:32px; height:32px; border-radius:50%; display:grid; place-items:center;
+  color:var(--on-accent); background:var(--accent)}
+.wmb-ico svg{width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.wmb-txt{flex:1; min-width:0; font-size:13px; line-height:1.6; color:var(--ink-2)}
+.wmb-txt b{display:block; font-size:14px; font-weight:800; color:var(--bad)}
+.wmb-exit{flex:0 0 auto; min-height:36px; padding:0 14px; border:0; border-radius:999px; cursor:pointer;
+  font-size:12.5px; font-weight:700; color:var(--paper); background:var(--primary); box-shadow:var(--nm-out-sm)}
+.q.wm-hide{display:none}
 .ring-wrap{position:relative; flex:0 0 auto; width:92px; height:92px; border-radius:50%;
   background:var(--card); box-shadow:var(--nm-in); display:grid; place-items:center}
 .ring-wrap svg{position:absolute; inset:8px; width:76px; height:76px; transform:rotate(-90deg)}
@@ -590,7 +603,7 @@ h1{font-size:var(--fs-hero); font-weight:700; letter-spacing:.10em; line-height:
   background:var(--ink-3)}
 .fb.ok .fb-badge{background:var(--ok)}
 .fb.bad .fb-badge{background:var(--bad)}
-.fb-badge svg{width:14px; height:14px; fill:none; stroke:#fff; stroke-width:2.8;
+.fb-badge svg{width:14px; height:14px; fill:none; stroke:var(--on-bad); stroke-width:2.8;
   stroke-linecap:round; stroke-linejoin:round}
 .fb-title{font-size:15px; font-weight:800; letter-spacing:.03em}
 .fb.ok .fb-title{color:var(--ok)}
@@ -1291,6 +1304,12 @@ body::before{
 <!-- ③ 题型切换 -->
 <div class="tabs-wrap">
   <div class="wrap">
+    <!-- 错题重做模式条：放进吸顶栏，做题滚到哪都看得见进度和退出 -->
+    <div class="wrong-mode-bar" id="wrongModeBar" hidden>
+      <span class="wmb-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4M4.5 4.5v4h4"/><path d="M12 8v4.5l3 2"/></svg></span>
+      <span class="wmb-txt"><b>错题重做中</b><span id="wmbInfo">还剩 5 题 · 做对一题移出一题</span></span>
+      <button type="button" class="wmb-exit" data-act="wrongModeExit">退出</button>
+    </div>
     <div class="tabs" role="tablist" aria-label="题型切换">
       <span class="tab-jelly" aria-hidden="true"><span class="tab-jelly-in"></span></span>
       <button class="tab" role="tab" data-act="tab" data-k="choice" aria-selected="true" aria-controls="panel-choice" id="tab-choice">
@@ -2494,8 +2513,20 @@ function loadState(){
     return (o && typeof o === 'object' && o.a && typeof o.a === 'object') ? {a:o.a} : {a:{}};
   }catch(e){ return {a:{}}; }
 }
+/* 写盘快照：错题模式下未重做的题只是从内存收起来，落盘要把备份并回去。
+   否则进入模式就刷新/关页，磁盘里记录被清空、备份又只在内存，错题就真丢了。 */
+function diskSnapshot(){
+  if(typeof wrongMode === 'undefined' || !wrongMode || !Object.keys(wrongBackup).length) return S;
+  var merged = {};
+  Object.keys(S.a).forEach(function(id){ merged[id] = S.a[id]; });
+  wrongScope.forEach(function(id){
+    if(wrongFixed.indexOf(id) >= 0 || S.a[id]) return;  /* 已订正/已重做的用新记录 */
+    if(wrongBackup[id]) merged[id] = wrongBackup[id];   /* 没碰过的用备份 */
+  });
+  return {a:merged};
+}
 function saveState(){
-  try{ localStorage.setItem(KEY, JSON.stringify(S)); }
+  try{ localStorage.setItem(KEY, JSON.stringify(diskSnapshot())); }
   catch(e){
     var w = document.getElementById('storeWarn');
     if(w) w.hidden = false;
@@ -2504,6 +2535,29 @@ function saveState(){
 function rec(id){ return S.a[id] || null; }
 function isDone(id){ var r = rec(id); return !!(r && (r.ok === true || r.m === true)); }
 function isWrong(id){ var r = rec(id); return !!(r && r.ok === false); }
+
+/* ---------- 错题重做模式 ----------
+   旧版「重做错题」直接删掉错题记录，点两下错题就清零了 —— 自欺欺人。
+   现在：进入时备份并清掉旧记录（题回到未答态，可重新作答），只显示这些题；
+   做对才算真正订正、移出本轮；中途退出把没重做的旧记录原样还回去，数据零丢失。 */
+var wrongMode = false, wrongScope = [], wrongFixed = [], wrongBackup = {};
+function inWrongScope(id){ return wrongMode && wrongScope.indexOf(id) >= 0; }
+function wrongLeft(){ return wrongScope.filter(function(id){ return wrongFixed.indexOf(id) < 0; }).length; }
+function qTypeOf(id){
+  for(var i = 0; i < TYPES.length; i++){
+    if((Q[TYPES[i].k] || []).some(function(q){ return q.id === id; })) return TYPES[i].k;
+  }
+  return null;
+}
+function afterWrongAnswer(id, ok){
+  if(!wrongMode || !inWrongScope(id)) return;
+  var fresh = wrongFixed.indexOf(id) < 0;
+  if(ok && fresh) wrongFixed.push(id);
+  syncWrongMode();
+  updateAll();   /* 答对的这一下就要把条、tab 计数、徽标刷到位，别等到下一次操作 */
+  if(wrongLeft() === 0) exitWrongMode(true);
+  else if(ok && fresh) toast('答对了，移出错题本 · 还剩 ' + wrongLeft() + ' 题');
+}
 /* 答过 = 留下了作答记录，答错也算。
    以前"下一题"只认答对，于是答错第 1 题就会一直把你拽回去；
    现在答错照常往下走，错题留到最后统一重做。 */
@@ -3114,19 +3168,33 @@ function updateAll(){
   var C = 2 * Math.PI * 34;
   ring.style.strokeDashoffset = String(C * (1 - s.done / s.total));
   var wc = document.getElementById('wrongCnt');
-  wc.textContent = s.wrong;
-  wc.style.display = s.wrong ? 'inline' : 'none';
   var redo = document.getElementById('btnRedo');
   var gl = redo.querySelector('[data-gl]');
-  redo.disabled = s.wrong === 0;
-  if(s.wrong === 0){ gl.textContent = '暂无错题'; }
-  else { gl.textContent = '重做错题'; }
+  if(wrongMode){
+    /* 进入模式时旧记录先收起来了，徽标改按"本轮还剩几题"显示 */
+    wc.textContent = wrongLeft();
+    wc.style.display = wrongLeft() ? 'inline' : 'none';
+    redo.disabled = true;
+    gl.textContent = '错题重做中';
+  }else{
+    wc.textContent = s.wrong;
+    wc.style.display = s.wrong ? 'inline' : 'none';
+    redo.disabled = s.wrong === 0;
+    gl.textContent = s.wrong === 0 ? '暂无错题' : '重做错题';
+  }
 
   TYPES.forEach(function(t){
     var items = Q[t.k] || [];   /* 案例题只在员工素养里有，其它库这个键是空的 */
+    var el = document.querySelector('[data-cnt="' + t.k + '"]');
+    if(wrongMode){
+      /* 错题模式：这类题里订正了几道 / 本轮这类共有几道 */
+      var here = wrongScope.filter(function(id){ return qTypeOf(id) === t.k; });
+      var fixed = here.filter(function(id){ return wrongFixed.indexOf(id) >= 0; }).length;
+      if(el) el.textContent = fixed + '/' + here.length;
+      return;
+    }
     /* tab 上的数字跟"做没做过"走，答错也算做过；掌握程度看顶部大环 */
     var n = items.filter(function(q){ return isAnswered(q.id); }).length;
-    var el = document.querySelector('[data-cnt="' + t.k + '"]');
     if(el) el.textContent = n + '/' + items.length;
   });
   updateBar();
@@ -3134,7 +3202,14 @@ function updateAll(){
 }
 
 /* ---------- 底部行动条 ---------- */
-function curItems(){ return Q[cur]; }
+function curItems(){
+  if(!wrongMode) return Q[cur];
+  return (Q[cur] || []).filter(function(q){ return inWrongScope(q.id) && wrongFixed.indexOf(q.id) < 0; });
+}
+/* 本模式里「待办」= 还没订正完的错题；普通模式仍是没答过的题 */
+function pendingHere(q){
+  return wrongMode ? (inWrongScope(q.id) && wrongFixed.indexOf(q.id) < 0) : !isAnswered(q.id);
+}
 function allFilled(q){
   var inputs = document.querySelectorAll('input.blk[data-q="' + q.id + '"]');
   if(!inputs.length) return false;
@@ -3155,11 +3230,11 @@ function curViewIdx(items){
    答错的题算"答过"，不会再把人拽回去；整组都答过 → null，按钮切成结果态。 */
 function nextTarget(items){
   if(!items.length) return null;
-  var left = items.filter(function(q){ return !isAnswered(q.id); });
+  var left = items.filter(pendingHere);
   if(!left.length) return null;
   var at = curViewIdx(items), i;
   for(i = at + 1; i < items.length; i++){
-    if(!isAnswered(items[i].id)) return items[i];
+    if(pendingHere(items[i])) return items[i];
   }
   return left[0];
 }
@@ -3167,10 +3242,10 @@ function nextTarget(items){
 function nextFilled(items){
   var at = curViewIdx(items), i;
   for(i = at; i < items.length; i++){
-    if(!isAnswered(items[i].id) && allFilled(items[i])) return items[i];
+    if(pendingHere(items[i]) && allFilled(items[i])) return items[i];
   }
   for(i = 0; i < at; i++){
-    if(!isAnswered(items[i].id) && allFilled(items[i])) return items[i];
+    if(pendingHere(items[i]) && allFilled(items[i])) return items[i];
   }
   return null;
 }
@@ -3189,13 +3264,22 @@ function nextGroupLabel(){
 function updateBar(){
   var items = curItems();
   var name = typeName(cur);
-  var answered = items.filter(function(q){ return isAnswered(q.id); }).length;
   var lab = document.getElementById('actLab');
-  /* 数字用"答过"，和进度条保持一致；掌握情况看顶部的大环 */
-  lab.textContent = name + ' ' + answered + '/' + items.length;
   var fill = document.getElementById('actFill');
-  /* 条按"答过"走，数字按"掌握"记：条到头=这组翻完了，数字没满=还有要回炉的 */
-  fill.style.width = (items.length ? (answered / items.length * 100) : 0) + '%';
+  var answered, totalN;
+  if(wrongMode){
+    /* 错题模式：条和数字都按"已订正"走，做对一题涨一格 */
+    answered = wrongScope.length - wrongLeft();
+    totalN = wrongScope.length;
+    lab.textContent = '错题重做 · 已订正 ' + answered + '/' + totalN;
+  }else{
+    answered = items.filter(function(q){ return isAnswered(q.id); }).length;
+    totalN = items.length;
+    /* 数字用"答过"，和进度条保持一致；掌握情况看顶部的大环 */
+    lab.textContent = name + ' ' + answered + '/' + totalN;
+  }
+  /* 条按"答过/订正"走，数字按"掌握"记：条到头=这组翻完了，数字没满=还有要回炉的 */
+  fill.style.width = (totalN ? (answered / totalN * 100) : 0) + '%';
   fill.classList.toggle('zero', answered === 0);
 
   var main = document.getElementById('actMain');
@@ -3214,6 +3298,10 @@ function updateBar(){
   if(main.dataset.armed === '1') return;
   main.dataset.mode = 'next';
   main.classList.remove('armed');
+  if(wrongMode){
+    main.textContent = items.length ? ('重做下一道错题（本轮剩 ' + wrongLeft() + ' 题）') : '全部订正完成';
+    return;
+  }
   if(!items.length){
     main.textContent = '本组没有题目';
     return;
@@ -3333,6 +3421,7 @@ function pick(qid, i){
   S.a[qid] = {i:i, ok:(i === q.a)};
   reviewOnAnswer(qid, i === q.a);   /* 排期：只追加记录，不改判分 */
   saveState(); paintChoice(q); updateAll(); flash(qid, i === q.a);
+  afterWrongAnswer(qid, i === q.a);
 }
 /* 多选提交：答案集合完全一致才算对，少选、多选都不给分 */
 function submitMulti(qid){
@@ -3348,6 +3437,7 @@ function submitMulti(qid){
   reviewOnAnswer(qid, ok);
   saveState(); paintChoice(q); updateAll();
   flash(qid, ok);
+  afterWrongAnswer(qid, ok);
   if(!ok){
     var miss = as.filter(function(i){ return sel.indexOf(i) < 0; });
     var extra = sel.filter(function(i){ return as.indexOf(i) < 0; });
@@ -3363,6 +3453,7 @@ function judge(qid, v){
   S.a[qid] = {v:v, ok:(v === q.a)};
   reviewOnAnswer(qid, v === q.a);
   saveState(); paintJudge(q); updateAll(); flash(qid, v === q.a);
+  afterWrongAnswer(qid, v === q.a);
 }
 function checkBlank(qid){
   var q = Q.blank.filter(function(x){ return x.id === qid; })[0];
@@ -3393,6 +3484,7 @@ function checkBlank(qid){
   saveState(); paintBlank(q); updateAll(); flash(qid, hits === q.blanks.length);
   /* 点「检查本题」= 整张题卡翻面：正面题目，背面判分与答案 */
   if(card && !wasBack) applyFlip(card, true, false);
+  afterWrongAnswer(qid, hits === q.blanks.length);
 }
 function retry(qid){
   delete S.a[qid]; saveState();
@@ -3664,26 +3756,96 @@ function arm(btn, label, fn){
     }
   }, 3000);
 }
+/* 进入错题重做：备份旧记录 → 清成未答态 → 只显示这些题，做对才算真订正 */
 function redoWrong(){
-  var n = 0;
-  Object.keys(S.a).forEach(function(k){
-    if(S.a[k] && S.a[k].ok === false){ delete S.a[k]; n++; }
+  var ids = [];
+  TYPES.forEach(function(t){
+    (Q[t.k] || []).forEach(function(q){
+      if(S.a[q.id] && S.a[q.id].ok === false) ids.push(q.id);
+    });
+  });
+  if(!ids.length){ toast('现在没有错题，先去做几题吧'); return 0; }
+  wrongMode = true;
+  wrongScope = ids;
+  wrongFixed = [];
+  wrongBackup = {};
+  ids.forEach(function(id){
+    wrongBackup[id] = S.a[id];
+    delete S.a[id];          /* 清掉旧记录，题回到未答态，可以重新作答 */
   });
   saveState();
   repaintAll();
+  syncWrongMode();
   setTab(firstTabWithItems(), true);
-  return n;
+  toast('错题重做：做对一题移出一题，做错继续留着');
+  return ids.length;
+}
+/* 退出：没重做的旧记录原样还回去，已重做的保留新结果 —— 零删除 */
+function exitWrongMode(auto){
+  if(!wrongMode) return;
+  wrongScope.forEach(function(id){
+    if(wrongFixed.indexOf(id) >= 0) return;   /* 已订正，保留新的正确记录 */
+    if(S.a[id]) return;                       /* 重做过但仍错，保留新记录 */
+    if(wrongBackup[id]) S.a[id] = wrongBackup[id];  /* 没动过，恢复原样 */
+  });
+  wrongMode = false; wrongScope = []; wrongFixed = []; wrongBackup = {};
+  saveState();
+  syncTabs();          /* 先恢复 tab 数量与可见性 */
+  repaintAll();        /* 再重绘判分态并刷新计数（内部会调 updateAll） */
+  syncWrongMode();     /* 最后清掉卡片上的隐藏标记 */
+  if(auto) toast('错题全部订正完成，漂亮！');
+  else toast('已退出错题重做，没重做的记录已恢复');
+}
+/* 视图层：提示条、非目标卡片隐藏、无待重做题的 tab 收起 */
+function syncWrongMode(){
+  var bar = document.getElementById('wrongModeBar');
+  if(bar) bar.hidden = !wrongMode;
+  var info = document.getElementById('wmbInfo');
+  if(info && wrongMode) info.textContent = '还剩 ' + wrongLeft() + ' 题 · 做对一题移出一题';
+  if(!wrongMode){
+    var hid = document.querySelectorAll('.q.wm-hide');
+    for(var h = 0; h < hid.length; h++) hid[h].classList.remove('wm-hide');
+    return;
+  }
+  TYPES.forEach(function(t){
+    (Q[t.k] || []).forEach(function(q){
+      var el = document.getElementById('q-' + q.id);
+      if(!el) return;
+      var hide = wrongScope.indexOf(q.id) < 0 || wrongFixed.indexOf(q.id) >= 0;
+      el.classList.toggle('wm-hide', hide);
+    });
+    var tab = document.getElementById('tab-' + t.k);
+    if(tab){
+      var has = wrongScope.some(function(id){
+        return qTypeOf(id) === t.k && wrongFixed.indexOf(id) < 0;
+      });
+      tab.hidden = !has;
+    }
+  });
+  var wrap = document.querySelector('.tabs'), shown = 0;
+  if(wrap){
+    TYPES.forEach(function(t){
+      var tb = document.getElementById('tab-' + t.k);
+      if(tb && !tb.hidden) shown++;
+    });
+    wrap.style.gridTemplateColumns = 'repeat(' + Math.max(1, shown) + ',1fr)';
+    wrap.classList.toggle('five', shown >= 5);
+    moveJelly(cur, false);
+  }
 }
 function firstTabWithItems(){
   for(var i = 0; i < TYPES.length; i++){
     var k = TYPES[i].k;
-    if(Q[k].some(function(q){ return !isAnswered(q.id); })) return k;
+    if(wrongMode){
+      if(wrongScope.some(function(id){ return qTypeOf(id) === k && wrongFixed.indexOf(id) < 0; })) return k;
+    }else if(Q[k].some(function(q){ return !isAnswered(q.id); })) return k;
   }
   return 'choice';
 }
 
 /* ---------- 全量渲染 ---------- */
 function renderAll(){
+  if(wrongMode) exitWrongMode(false);   /* 切库/导入/归档恢复：错题模式是临时视图，先安全收尾 */
   document.getElementById('panel-choice').innerHTML = Q.choice.map(function(q, i){ return htmlChoice(q, i + 1); }).join('');
   document.getElementById('panel-judge').innerHTML = Q.judge.map(function(q, i){ return htmlJudge(q, i + 1); }).join('');
   document.getElementById('panel-blank').innerHTML = Q.blank.map(function(q, i){ return htmlBlank(q, i + 1); }).join('');
@@ -3870,6 +4032,10 @@ function backupCollect(){
       var k = localStorage.key(i);
       if(!k || k.indexOf(BACKUP_PREFIX) !== 0 || BACKUP_SKIP[k]) continue;
       out[k] = localStorage.getItem(k);
+    }
+    /* 错题重做中：未重做的题暂时从内存收起来了，导出时把备份并回去，别把错题弄丢 */
+    if(wrongMode && Object.keys(wrongBackup).length){
+      out[KEY] = JSON.stringify(diskSnapshot());
     }
   }catch(e){}
   return out;
@@ -4153,12 +4319,11 @@ document.addEventListener('click', function(e){
     if(q) showFlipNote(document.getElementById('fb-' + qid), '提示', esc(q.tip), '先自己填，再点“检查本题”核对。');
     return;
   }
-  if(act === 'redoWrong'){
-    arm(t, '再点一次，清空错题', redoWrong);
-    return;
-  }
+  if(act === 'redoWrong'){ redoWrong(); return; }
+  if(act === 'wrongModeExit'){ exitWrongMode(false); return; }
   if(act === 'reset'){
     arm(t, '再点一次，清空全部', function(){
+      if(wrongMode) exitWrongMode(false);
       S = {a:{}}; saveState(); repaintAll(); setTab('choice', true);
     });
     return;
@@ -4203,7 +4368,7 @@ document.addEventListener('click', function(e){
     /* 目标就是正在看的这道：说明它还没答，给个反应，别原地滚一下像卡死 */
     if(items.indexOf(q) === curViewIdx(items)){
       nudgeCard(q.id);
-      toast('这题还没作答');
+      toast(wrongMode ? '这题还没重做' : '这题还没作答');
       return;
     }
     var card = document.getElementById('q-' + q.id);
@@ -5819,7 +5984,7 @@ function syncTodayCard(){
   function setTxt(id, v){ var el = document.getElementById(id); if(el) el.textContent = v; }
   setTxt('dueCnt', due.length);
   setTxt('newCnt', todayNewCount());
-  setTxt('wrongCnt2', stats().wrong);
+  setTxt('wrongCnt2', wrongMode ? wrongLeft() : stats().wrong);
   var fp = document.getElementById('flexPill'); if(fp) fp.hidden = !isFlexDay();
   var rb = document.getElementById('btnReview'); if(rb) rb.disabled = due.length === 0;
   var cb = document.getElementById('btnCheckin'); if(cb) cb.disabled = !taskDone;

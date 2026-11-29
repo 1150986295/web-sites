@@ -38,6 +38,8 @@
 
 > **2026-11-29 合并记录**：外部对话版新增两块功能——① **学习数据备份**（导出/导入本机进度）：`dataExport`/`dataImportFile`/`backupCollect`/`backupValidate`，备份结构 `{app:'yjcz-quiz',version:1,at,data}`，只收 `yjcz_` 前缀键，`BACKUP_SKIP` 排除 AI 密钥/错误日志/主题；导入前校验 `app`+键合法性，确认后才覆盖。② **艾宾浩斯复习排期 + 打卡**：新增 `yjcz_review_v1`/`yjcz_habit_v1`/`yjcz_exam_v1` 三键（不进 SKIP，自动随备份走），答题判分后追加一处 `reviewOnAnswer` 调用。**本次 1–10 处站点级改动全保留、`?bank=case` 重定向保留、无 `'ABCD'` 残留、无外链、无内置密钥**。CDP 实测：导出→删→导入还原成功、`{}` 坏文件拒绝且数据不动、多选 5–7 选项字母正常、判分反馈正确、页面零错误；门禁 15/15、导出提示消失。**下次合并仍按本表逐条核对。**
 
+> **2026-11-29 中午 v5 合并记录**：外部对话版又加两块——③ **站内考试日历**（`calOpen`/`calRender`/`calCommit`/`calClear`，`data-act` 新增 `examPick`/`calDay`/`calOk`/`calPrev`/`calNext`/`calCancel`/`calClear`，选的日期写进已有的 `yjcz_exam_v1`，不弹系统原生日历）；④ **KaTeX 公式引擎内嵌**（字体 base64 内嵌、`file://` 可用、零外链，所以文件体积 319KB→972KB 属正常，不是夹带）。配套 `latexFallback`/`texSegments`/`wrapNakedLatex`/`zhPlain` 做题目里的公式渲染降级。**本次 1–10 处站点级改动、`?bank=case` 重定向、导出导入、复习打卡全部保留；无 `'ABCD'` 残留、无外链、无内置密钥**。CDP 实测：KaTeX 可用（`E=mc^2` 渲染成功）、日历 30 格可选并写入 `yjcz_exam_v1`、导出→删→导入还原、`{}` 坏文件拒绝、页面零错误、undefined=0；门禁 15/15。**体积暴涨是内嵌字体，别误判成夹带而回退。**
+
 ## 三、改完怎么验（3 分钟）
 
 ```bash

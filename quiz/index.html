@@ -3015,6 +3015,7 @@ function fbBlank(q){
     if(rows) extra = '<ul class="fb-fix">' + rows + '</ul>';
   }
   var leftN = all - hit;
+  box.className = 'fb ' + (r.ok ? 'ok' : 'bad');
   box.innerHTML = fbShell(q, r.ok ? 'ok' : 'bad',
     r.ok ? '全部填对' : '还有 ' + leftN + ' 空要改',
     ansLine, extra, r.ok ? '' : 'retryBlank');
